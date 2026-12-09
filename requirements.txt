@@ -2,3 +2,4 @@ streamlit
 python-dotenv
 pydantic
 groq
+opencv-python-headless
