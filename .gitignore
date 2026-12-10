@@ -1,0 +1,6 @@
+.env
+.streamlit/secrets.toml
+studyflow_data.json
+__pycache__/
+venv/
+.venv/
