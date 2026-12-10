@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html, body { margin: 0; background: transparent; font-family: system-ui, sans-serif; color: #e8eaf6; }
+.row { display: flex; gap: 14px; align-items: center; }
+video { width: 168px; height: 126px; border-radius: 14px; background: #000; object-fit: cover; transform: scaleX(-1); }
+button { padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08);
+         color: #fff; font-weight: 600; cursor: pointer; }
+#msg { font-size: 13px; opacity: .85; margin-top: 8px; max-width: 320px; }
+</style></head><body>
+<div class="row"><video id="v" autoplay playsinline muted></video>
+<div><button id="b">Start camera</button><div id="msg">Starting camera...</div></div></div>
+<canvas id="c" style="display:none"></canvas>
+<script>
+function post(type, data) { window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data || {}), "*"); }
+var interval = 45, stream = null, timer = null, started = false;
+var v = document.getElementById("v"), c = document.getElementById("c"), msg = document.getElementById("msg");
+function say(t) { msg.textContent = t; }
+function snap() {
+  if (!stream || !v.videoWidth) { return; }
+  var w = 480; c.width = w; c.height = Math.round(w * v.videoHeight / v.videoWidth);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  post("streamlit:setComponentValue", {value: {ts: Date.now(), img: c.toDataURL("image/jpeg", 0.7)}, dataType: "json"});
+}
+function schedule() { if (timer) { clearInterval(timer); } timer = setInterval(snap, interval * 1000); }
+async function start() {
+  if (!window.isSecureContext) { say("The camera needs HTTPS (or http://localhost on this computer)."); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user", width: {ideal: 640}, height: {ideal: 480}}, audio: false});
+    v.srcObject = stream; say("Camera on. NOVA checks every " + interval + " seconds."); schedule(); setTimeout(snap, 2500);
+  } catch (e) { say("Camera blocked (" + (e && e.name ? e.name : e) + "). Allow camera access for this site, then press Start camera."); }
+}
+document.getElementById("b").addEventListener("click", start);
+window.addEventListener("message", function (ev) {
+  if (ev.data && ev.data.type === "streamlit:render") {
+    var a = ev.data.args || {};
+    if (a.interval) { interval = a.interval; if (timer) { schedule(); } }
+    post("streamlit:setFrameHeight", {height: 150});
+    if (!started) { started = true; start(); }
+  }
+});
+post("streamlit:componentReady", {apiVersion: 1});
+post("streamlit:setFrameHeight", {height: 150});
+</script></body></html>
